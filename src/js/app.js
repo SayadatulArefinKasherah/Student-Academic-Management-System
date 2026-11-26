@@ -73,7 +73,7 @@ function openForm(type,row=null){
   }else{
     const status=['Not started','In progress','Prepared'].map(s=>`<option ${row?.status===s?'selected':''}>${s}</option>`).join('');
     html=selectField('Course','courseId',courseOptions(courses.find(c=>c.code===row?.course)?.id),courses.find(c=>c.code===row?.course)?.id)+
-      field('Exam Type','type','text',row?.type||'Midterm')+
+      field('Exam Type','type','text',row?.type||'')+
       field('Date','date','date',row?.date||today())+
       field('Time','time','time',row?.time||'')+
       field('Room','room','text',row?.room||'')+

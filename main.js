@@ -3,14 +3,17 @@ const { app, BrowserWindow, ipcMain } = require('electron');
 const fs = require('fs');
 const path = require('path');
 
-const dataDir = path.join(__dirname, 'data');
+let dataDir;
 
 const files = {
     courses: 'courses.json',
     routines: 'routines.json'
 };
 
+// Read JSON data
 function readData(type) {
+    if (!files[type]) throw new Error('Invalid data type');
+
     const file = path.join(dataDir, files[type]);
 
     try {
@@ -20,6 +23,7 @@ function readData(type) {
     }
 }
 
+// Save JSON data
 function writeData(type, data) {
     if (!files[type]) throw new Error('Invalid data type');
 
@@ -29,6 +33,30 @@ function writeData(type, data) {
     );
 
     return data;
+}
+
+// Initialize permanent data storage
+function initializeData() {
+    dataDir = path.join(app.getPath('userData'), 'data');
+
+    fs.mkdirSync(dataDir, { recursive: true });
+
+    const sourceDir = app.isPackaged
+        ? path.join(process.resourcesPath, 'data')
+        : path.join(__dirname, 'data');
+
+    Object.values(files).forEach(file => {
+        const destination = path.join(dataDir, file);
+        const source = path.join(sourceDir, file);
+
+        if (!fs.existsSync(destination)) {
+            if (fs.existsSync(source)) {
+                fs.copyFileSync(source, destination);
+            } else {
+                fs.writeFileSync(destination, '[]');
+            }
+        }
+    });
 }
 
 // COURSE HANDLERS
@@ -64,6 +92,7 @@ ipcMain.handle('routines:get', () => readData('routines'));
 
 ipcMain.handle('routines:add', (_, routine) => {
     const routines = readData('routines');
+
     const course = readData('courses').find(
         c => c.id === routine.courseId
     );
@@ -111,6 +140,7 @@ function createWindow() {
         height: 800,
         minWidth: 850,
         minHeight: 600,
+        icon: path.join(__dirname, 'assets', 'app-icon.ico'),
 
         webPreferences: {
             preload: path.join(__dirname, 'preload.js'),
@@ -122,17 +152,9 @@ function createWindow() {
     win.loadFile(path.join(__dirname, 'src', 'index.html'));
 }
 
+// APP START
 app.whenReady().then(() => {
-    fs.mkdirSync(dataDir, { recursive: true });
-
-    Object.values(files).forEach(file => {
-        const location = path.join(dataDir, file);
-
-        if (!fs.existsSync(location)) {
-            fs.writeFileSync(location, '[]');
-        }
-    });
-
+    initializeData();
     createWindow();
 
     app.on('activate', () => {
@@ -143,5 +165,7 @@ app.whenReady().then(() => {
 });
 
 app.on('window-all-closed', () => {
-    if (process.platform !== 'darwin') app.quit();
+    if (process.platform !== 'darwin') {
+        app.quit();
+    }
 });
